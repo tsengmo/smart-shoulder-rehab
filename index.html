@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>智慧肩部運動海報 Smart Shoulder</title>
+<meta name="description" content="銅箔觸摸墊肩部伸展訓練，預防五十肩。">
+<meta name="theme-color" content="#070a12">
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<style>
+  :root{
+    --bg:#070a12; --bg2:#0c1220;
+    --surface:rgba(20,28,47,.72); --surface2:rgba(255,255,255,.045);
+    --surface3:rgba(255,255,255,.08);
+    --line:rgba(148,178,255,.16); --line-soft:rgba(148,178,255,.09);
+    --text:#eef3ff; --muted:#94a5c2; --faint:#647691;
+    --amber:#ffb454; --orange:#ff7a3d; --pink:#fb7185;
+    --teal:#2dd4bf; --teal-deep:#0d9488;
+    --green:#4ade80; --violet:#a78bfa; --blue:#60a5fa;
+    --shadow:0 18px 44px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07);
+    --radius:24px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html{scroll-behavior:smooth;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(560px 380px at 8% -6%,rgba(255,122,61,.20),transparent 62%),
+      radial-gradient(620px 420px at 108% 4%,rgba(45,212,191,.14),transparent 60%),
+      radial-gradient(700px 520px at 50% 112%,rgba(167,139,250,.10),transparent 62%),
+      linear-gradient(180deg,var(--bg2),var(--bg) 340px);
+    background-attachment:fixed;
+    color:var(--text);
+    font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,-apple-system,sans-serif;
+    min-height:100vh;
+    padding-bottom:calc(118px + env(safe-area-inset-bottom));
+  }
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:
+      linear-gradient(rgba(148,178,255,.045) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(148,178,255,.045) 1px,transparent 1px);
+    background-size:34px 34px;
+    -webkit-mask-image:radial-gradient(ellipse 90% 55% at 50% 0%,#000 30%,transparent 78%);
+            mask-image:radial-gradient(ellipse 90% 55% at 50% 0%,#000 30%,transparent 78%);}
+  ::selection{background:rgba(255,122,61,.45);}
+  button{font-family:inherit;}
+  button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{
+    outline:2px solid var(--amber);outline-offset:2px;}
+  .wrap{position:relative;z-index:1;max-width:620px;margin:0 auto;padding:18px 16px 0;}
+
+  @keyframes rise{from{opacity:0;transform:translateY(16px) scale(.99);}to{opacity:1;transform:none;}}
+  .rise{animation:rise .62s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--d,0s);}
+
+  /* ---------- header ---------- */
+  header{display:flex;align-items:center;gap:13px;padding:4px 2px 16px;}
+  .logo{width:50px;height:50px;border-radius:17px;flex-shrink:0;position:relative;
+    background:linear-gradient(145deg,var(--amber),var(--orange) 58%,var(--pink));
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 12px 30px rgba(255,122,61,.38),inset 0 1px 0 rgba(255,255,255,.5);}
+  .logo::after{content:"";position:absolute;inset:-7px;border-radius:22px;
+    border:1px solid rgba(255,180,84,.35);animation:logoHalo 3.2s ease-in-out infinite;}
+  @keyframes logoHalo{50%{opacity:.25;transform:scale(1.05);}}
+  .logo svg{width:27px;height:27px;}
+  header .title{flex:1;min-width:0;}
+  header h1{font-size:1.3rem;margin:0;line-height:1.18;letter-spacing:.01em;
+    background:linear-gradient(92deg,#fff 30%,#ffd9ae 72%,var(--amber));
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  header .sub{font-size:.8rem;color:var(--muted);margin-top:3px;line-height:1.4;}
+  .lang-btn{border:1px solid var(--line);color:var(--amber);background:var(--surface);
+    border-radius:999px;padding:8px 16px;font-size:.86rem;font-weight:800;cursor:pointer;
+    flex-shrink:0;min-height:40px;backdrop-filter:blur(10px);transition:.18s;}
+  .lang-btn:active{transform:scale(.94);}
+
+  /* ---------- status ---------- */
+  .status-bar{display:flex;align-items:center;gap:10px;font-size:.87rem;font-weight:650;
+    background:var(--surface);border:1px solid var(--line-soft);border-radius:16px;
+    box-shadow:var(--shadow);padding:12px 15px;margin-bottom:14px;backdrop-filter:blur(14px);}
+  .status-dot{width:11px;height:11px;border-radius:50%;background:#5b6b86;flex-shrink:0;position:relative;}
+  .status-dot::after{content:"";position:absolute;inset:-5px;border-radius:50%;
+    border:1.5px solid currentColor;opacity:0;}
+  .status-dot.online{background:var(--green);color:var(--green);
+    box-shadow:0 0 14px rgba(74,222,128,.85);}
+  .status-dot.online::after{animation:ping 1.9s ease-out infinite;}
+  .status-dot.offline{background:var(--pink);color:var(--pink);box-shadow:0 0 12px rgba(251,113,133,.7);}
+  .status-dot.waiting{background:var(--amber);color:var(--amber);
+    box-shadow:0 0 12px rgba(255,180,84,.7);animation:pulse 1.4s ease-in-out infinite;}
+  @keyframes ping{0%{opacity:.75;transform:scale(.55);}80%,100%{opacity:0;transform:scale(1.35);}}
+  @keyframes pulse{50%{opacity:.4;}}
+  .demo-banner{display:none;background:rgba(255,180,84,.12);
+    border:1.5px dashed rgba(255,180,84,.65);color:#ffd9ae;
+    border-radius:16px;padding:11px 14px;font-size:.88rem;font-weight:750;
+    margin-bottom:14px;text-align:center;line-height:1.5;}
+  .demo-banner.show{display:block;animation:rise .4s both;}
+
+  /* ---------- cards ---------- */
+  .card{background:linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.018) 55%),var(--surface);
+    border:1px solid var(--line-soft);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:19px;margin-bottom:15px;backdrop-filter:blur(16px);}
+  .card h2{font-size:.82rem;margin:0 0 14px;color:var(--muted);
+    letter-spacing:.14em;text-transform:uppercase;font-weight:800;
+    display:flex;align-items:center;gap:9px;}
+  .card h2::before{content:"";width:7px;height:7px;border-radius:2.5px;flex-shrink:0;
+    background:linear-gradient(145deg,var(--amber),var(--orange));
+    box-shadow:0 0 10px rgba(255,150,70,.8);transform:rotate(45deg);}
+  .card h2::after{content:"";flex:1;height:1px;
+    background:linear-gradient(90deg,var(--line),transparent);}
+
+  /* ---------- hero dashboard ---------- */
+  .hero{padding:20px 19px 16px;overflow:hidden;position:relative;}
+  .hero::before{content:"";position:absolute;width:340px;height:340px;border-radius:50%;
+    left:-120px;top:-190px;pointer-events:none;
+    background:radial-gradient(circle,rgba(255,122,61,.22),transparent 65%);}
+  .hero::after{content:"";position:absolute;width:300px;height:300px;border-radius:50%;
+    right:-130px;bottom:-190px;pointer-events:none;
+    background:radial-gradient(circle,rgba(45,212,191,.16),transparent 65%);}
+  .hero-top{position:relative;z-index:1;display:flex;align-items:center;gap:20px;}
+  .ring-wrap{position:relative;width:168px;height:168px;flex-shrink:0;}
+  .ring-wrap svg{width:100%;height:100%;transform:rotate(-90deg);}
+  .ring-track{fill:none;stroke:rgba(148,178,255,.13);stroke-width:13;}
+  .ring-prog{fill:none;stroke:url(#ringGrad);stroke-width:13;stroke-linecap:round;
+    filter:drop-shadow(0 0 9px rgba(255,150,70,.65));
+    transition:stroke-dashoffset .7s cubic-bezier(.22,1,.36,1);}
+  body[data-mode="SIMON"] .ring-prog{filter:drop-shadow(0 0 9px rgba(45,212,191,.65));}
+  .ring-center{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:0 16px;}
+  .ring-num{font-size:2.75rem;font-weight:850;line-height:1;font-variant-numeric:tabular-nums;
+    text-shadow:0 0 26px rgba(255,160,80,.4);}
+  .ring-of{font-size:.78rem;color:var(--muted);margin-top:5px;font-weight:700;
+    font-variant-numeric:tabular-nums;}
+  .ring-cap{font-size:.72rem;color:var(--amber);margin-top:4px;font-weight:800;letter-spacing:.1em;}
+  body[data-mode="SIMON"] .ring-cap{color:var(--teal);}
+  .hero-stats{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .stat{background:var(--surface2);border:1px solid var(--line-soft);border-radius:16px;
+    padding:11px 13px;min-width:0;}
+  .stat .v{font-size:1.32rem;font-weight:850;line-height:1.1;font-variant-numeric:tabular-nums;}
+  .stat .v small{font-size:.72rem;color:var(--muted);font-weight:700;margin-left:3px;}
+  .stat .k{font-size:.7rem;color:var(--muted);margin-top:3px;font-weight:700;letter-spacing:.05em;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .stat.hot .v{color:var(--amber);} .stat.cool .v{color:var(--teal);}
+  .stat.vio .v{color:var(--violet);} .stat.blu .v{color:var(--blue);}
+  .trend{position:relative;z-index:1;margin-top:18px;border-top:1px solid var(--line-soft);padding-top:13px;}
+  .trend-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px;}
+  .trend-head .tt{font-size:.78rem;font-weight:800;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;}
+  .trend-head .tn{font-size:.7rem;color:var(--faint);}
+  .trend-chart{position:relative;height:86px;}
+  .trend-bars{position:absolute;inset:0;display:flex;align-items:flex-end;gap:8px;}
+  .tcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+    height:100%;min-width:0;gap:5px;}
+  .tval{font-size:.66rem;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums;height:12px;}
+  .tcol.today .tval{color:var(--amber);}
+  .tbar-zone{width:100%;max-width:34px;flex:1;display:flex;align-items:flex-end;}
+  .tbar{width:100%;border-radius:7px 7px 3px 3px;min-height:3px;
+    background:linear-gradient(180deg,rgba(96,165,250,.85),rgba(96,165,250,.28));
+    box-shadow:0 0 12px rgba(96,165,250,.25);
+    transition:height .7s cubic-bezier(.22,1,.36,1);}
+  .tcol.today .tbar{background:linear-gradient(180deg,var(--amber),var(--orange));
+    box-shadow:0 0 16px rgba(255,150,70,.55);}
+  .tcol.zero .tbar{background:rgba(148,178,255,.16);box-shadow:none;}
+  .tday{font-size:.66rem;color:var(--faint);font-weight:700;height:12px;}
+  .tcol.today .tday{color:var(--amber);}
+  .goal-line{position:absolute;left:0;right:0;border-top:1.5px dashed rgba(255,180,84,.55);
+    pointer-events:none;transition:bottom .5s;}
+  .goal-line span{position:absolute;right:0;top:-15px;font-size:.62rem;font-weight:800;color:var(--amber);}
+
+  /* ---------- segmented / levels ---------- */
+  .seg{display:flex;gap:10px;}
+  .seg button{flex:1;border:1px solid var(--line-soft);border-radius:17px;padding:15px 8px;
+    font-size:1rem;font-weight:800;background:var(--surface2);color:var(--muted);
+    cursor:pointer;transition:.2s;display:flex;flex-direction:column;align-items:center;
+    gap:4px;min-height:66px;justify-content:center;}
+  .seg button:active{transform:scale(.97);}
+  .seg button .ic{width:21px;height:21px;display:block;}
+  .seg button span.hint{font-size:.71rem;font-weight:650;color:var(--faint);line-height:1.35;}
+  .seg button.active{color:#fff;border-color:transparent;transform:translateY(-1px);}
+  .seg button.active span.hint{color:rgba(255,255,255,.85);}
+  #modeStretch.active{background:linear-gradient(145deg,var(--amber),var(--orange));
+    box-shadow:0 12px 28px rgba(255,122,61,.4),inset 0 1px 0 rgba(255,255,255,.45);}
+  #modeSimon.active{background:linear-gradient(145deg,var(--teal),var(--teal-deep));
+    box-shadow:0 12px 28px rgba(45,212,191,.35),inset 0 1px 0 rgba(255,255,255,.45);}
+  #srcReal.active{background:linear-gradient(145deg,#34d399,#059669);
+    box-shadow:0 12px 28px rgba(52,211,153,.32),inset 0 1px 0 rgba(255,255,255,.45);}
+  #srcDemo.active{background:linear-gradient(145deg,#fbbf24,#d97706);
+    box-shadow:0 12px 28px rgba(251,191,36,.3),inset 0 1px 0 rgba(255,255,255,.45);}
+  .levels{display:flex;gap:10px;}
+  .levels button{flex:1;border:1.5px solid var(--line-soft);background:var(--surface2);
+    border-radius:15px;padding:12px 4px;font-size:.95rem;font-weight:800;cursor:pointer;
+    transition:.2s;color:var(--muted);min-height:60px;}
+  .levels button:active{transform:scale(.96);}
+  .levels button span{display:block;font-size:.74rem;font-weight:700;color:var(--faint);
+    margin-top:3px;font-variant-numeric:tabular-nums;}
+  .levels button.active{border-color:rgba(255,180,84,.8);color:#ffd9ae;
+    background:linear-gradient(160deg,rgba(255,180,84,.2),rgba(255,122,61,.08));
+    box-shadow:0 0 0 1px rgba(255,180,84,.35),0 10px 24px rgba(255,122,61,.22);}
+  .levels button.active span{color:var(--amber);}
+
+  /* ---------- goal / plan / pairing ---------- */
+  .goal-row{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .goal-num{font-size:2.6rem;font-weight:850;line-height:1;font-variant-numeric:tabular-nums;
+    background:linear-gradient(92deg,#fff,var(--amber));
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  .goal-num small{font-size:1rem;font-weight:700;margin-left:5px;
+    -webkit-text-fill-color:var(--muted);}
+  .icon-btn{border:1px solid var(--line-soft);background:var(--surface2);
+    width:48px;height:48px;border-radius:50%;cursor:pointer;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;transition:.2s;}
+  .icon-btn:active{transform:scale(.9) rotate(-40deg);}
+  .icon-btn svg{width:21px;height:21px;stroke:var(--amber);}
+  .goal-note{font-size:.78rem;color:var(--muted);margin-top:10px;line-height:1.55;}
+  .plan-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+  .plan-grid .field{margin-top:0;}
+  .field{margin-top:11px;}
+  .field label{display:block;font-size:.74rem;color:var(--muted);margin-bottom:5px;
+    font-weight:750;letter-spacing:.04em;}
+  .plan-grid select,.field input{width:100%;padding:12px;border-radius:13px;
+    border:1.5px solid var(--line-soft);background:rgba(7,10,18,.55);
+    font-size:1rem;color:var(--text);font-family:inherit;min-height:48px;
+    transition:border-color .18s,box-shadow .18s;}
+  .plan-grid select{font-weight:800;text-align:center;font-variant-numeric:tabular-nums;
+    appearance:none;-webkit-appearance:none;
+    background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
+                     linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+    background-position:calc(100% - 17px) 55%,calc(100% - 12px) 55%;
+    background-size:5px 5px;background-repeat:no-repeat;}
+  select option{background:#121a2e;color:var(--text);}
+  .field input:focus,.plan-grid select:focus{outline:none;border-color:rgba(255,180,84,.75);
+    box-shadow:0 0 0 3px rgba(255,180,84,.18);}
+  .pair-row{display:flex;gap:10px;align-items:flex-end;}
+  .pair-row .field{flex:1;margin-top:0;min-width:0;}
+  .pair-row input{font-size:1.2rem;font-weight:850;letter-spacing:.22em;
+    text-transform:uppercase;text-align:center;font-variant-numeric:tabular-nums;}
+  .small-btn{border:1.5px solid rgba(255,180,84,.7);color:#ffd9ae;background:rgba(255,180,84,.08);
+    border-radius:13px;padding:12px 16px;font-weight:800;cursor:pointer;
+    white-space:nowrap;min-height:48px;transition:.18s;}
+  .small-btn:active{transform:scale(.95);}
+  .topic-note{font-size:.74rem;color:var(--faint);margin-top:9px;word-break:break-all;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;line-height:1.55;}
+  details.adv{margin-bottom:2px;}
+  details.adv summary{cursor:pointer;font-size:.85rem;color:var(--muted);
+    font-weight:750;padding:8px 2px;min-height:38px;}
+  #pairCard{transition:opacity .3s,filter .3s;}
+  #pairCard.dim{opacity:.42;filter:saturate(.5);}
+
+  /* ---------- live / pads ---------- */
+  .live-card{display:none;position:relative;overflow:hidden;}
+  .live-card.show{display:block;animation:rise .5s cubic-bezier(.22,1,.36,1) both;}
+  .live-card::before{content:"";position:absolute;width:380px;height:380px;border-radius:50%;
+    left:50%;top:-260px;transform:translateX(-50%);pointer-events:none;
+    background:radial-gradient(circle,rgba(255,150,70,.17),transparent 65%);}
+  body[data-mode="SIMON"] .live-card::before{
+    background:radial-gradient(circle,rgba(45,212,191,.16),transparent 65%);}
+  .live-head{position:relative;display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+  .live-head h2{flex:1;margin:0;min-width:0;}
+  .live-head h2::after{display:none;}
+  .toggle-btn{border:1px solid var(--line-soft);background:var(--surface2);color:var(--muted);
+    border-radius:999px;padding:7px 12px;font-size:.74rem;font-weight:800;cursor:pointer;
+    min-height:36px;display:inline-flex;align-items:center;gap:6px;transition:.18s;flex-shrink:0;}
+  .toggle-btn svg{width:15px;height:15px;}
+  .toggle-btn[aria-pressed="true"]{color:#14100a;border-color:transparent;
+    background:linear-gradient(145deg,var(--amber),var(--orange));
+    box-shadow:0 6px 18px rgba(255,122,61,.4);}
+  .toggle-btn:active{transform:scale(.93);}
+  .phase-pill{position:relative;display:flex;justify-content:center;margin:8px 0 13px;}
+  .phase-pill span{display:inline-flex;align-items:center;gap:8px;font-size:.86rem;font-weight:850;
+    padding:8px 18px;border-radius:999px;border:1px solid var(--line);
+    background:rgba(7,10,18,.55);letter-spacing:.05em;transition:.25s;}
+  .phase-pill span::before{content:"";width:8px;height:8px;border-radius:50%;
+    background:var(--amber);box-shadow:0 0 10px var(--amber);animation:pulse 1.3s infinite;}
+  .phase-pill.watch span{color:var(--teal);border-color:rgba(45,212,191,.5);}
+  .phase-pill.watch span::before{background:var(--teal);box-shadow:0 0 10px var(--teal);}
+  .phase-pill.yours span{color:#ffd9ae;border-color:rgba(255,180,84,.6);}
+  .phase-pill.rest span{color:var(--violet);border-color:rgba(167,139,250,.5);}
+  .phase-pill.rest span::before{background:var(--violet);box-shadow:0 0 10px var(--violet);}
+
+  .compass{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:2px 0 15px;}
+  .compass.mirrored .pad[data-pad="1"]{order:2;} .compass.mirrored .pad[data-pad="2"]{order:1;}
+  .compass.mirrored .pad[data-pad="3"]{order:4;} .compass.mirrored .pad[data-pad="4"]{order:3;}
+  .pad{aspect-ratio:1.28;border-radius:21px;position:relative;overflow:hidden;
+    background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.015)),rgba(7,10,18,.5);
+    border:1.5px solid var(--line-soft);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    font-weight:800;color:var(--muted);font-size:.98rem;
+    transition:transform .16s,background .16s,border-color .16s,color .16s,box-shadow .16s;
+    user-select:none;-webkit-user-select:none;touch-action:manipulation;}
+  .pad .arrow{font-size:1.55rem;line-height:1;color:var(--pad);opacity:.55;transition:.16s;
+    text-shadow:0 0 14px var(--padGlow);}
+  .pad .dot{width:15px;height:15px;border-radius:50%;background:rgba(148,178,255,.2);
+    border:2px solid rgba(148,178,255,.28);transition:.16s;margin-bottom:2px;}
+  .pad .pnum{position:absolute;top:9px;left:11px;font-size:.66rem;font-weight:850;
+    color:var(--faint);border:1px solid var(--line-soft);border-radius:7px;
+    padding:1px 6px;font-variant-numeric:tabular-nums;}
+  .pad::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:radial-gradient(circle at 50% 42%,var(--padGlow),transparent 68%);
+    opacity:0;transition:opacity .16s;}
+  .pad.lit{background:linear-gradient(150deg,var(--pad),var(--pad2));
+    color:#fff;border-color:rgba(255,255,255,.65);transform:scale(1.045) translateY(-2px);
+    box-shadow:0 0 0 2px var(--padGlow),0 20px 46px var(--padGlow),inset 0 1px 0 rgba(255,255,255,.6);
+    text-shadow:0 1px 8px rgba(0,0,0,.35);z-index:2;}
+  .pad.lit::after{opacity:.9;}
+  .pad.lit .arrow{color:#fff;opacity:1;transform:scale(1.18);}
+  .pad.lit .dot{background:#fff;border-color:#fff;box-shadow:0 0 18px #fff,0 0 34px var(--pad);}
+  .pad.lit .pnum{color:#fff;border-color:rgba(255,255,255,.55);}
+  .pad.flash{animation:padFlash .5s cubic-bezier(.22,1,.36,1);}
+  @keyframes padFlash{
+    0%{transform:scale(.94);}38%{transform:scale(1.09) translateY(-3px);}100%{transform:scale(1.045) translateY(-2px);}}
+  .pad.hit{background:linear-gradient(150deg,#6ee7a0,#16a34a);color:#fff;
+    border-color:rgba(255,255,255,.65);transform:scale(1.045);
+    box-shadow:0 0 0 2px rgba(74,222,128,.5),0 20px 46px rgba(74,222,128,.45);
+    text-shadow:0 1px 8px rgba(0,0,0,.3);animation:padHit .42s cubic-bezier(.22,1,.36,1);}
+  .pad.hit .arrow{color:#fff;opacity:1;}
+  .pad.hit .dot{background:#fff;border-color:#fff;box-shadow:0 0 18px #fff;}
+  .pad.hit .pnum{color:#fff;border-color:rgba(255,255,255,.55);}
+  @keyframes padHit{0%{transform:scale(.93);}55%{transform:scale(1.1);}100%{transform:scale(1.045);}}
+  .pad.wrong{animation:padShake .38s;border-color:rgba(251,113,133,.85)!important;
+    box-shadow:0 0 0 2px rgba(251,113,133,.35),0 12px 30px rgba(251,113,133,.3);}
+  @keyframes padShake{20%{transform:translateX(-6px);}45%{transform:translateX(6px);}
+    70%{transform:translateX(-4px);}90%{transform:translateX(3px);}}
+  .pad.clickable{cursor:pointer;}
+  .pad.clickable:active{transform:scale(.96);}
+
+  .seq-box{display:none;align-items:center;justify-content:center;gap:7px;
+    margin:-3px 0 14px;flex-wrap:wrap;min-height:22px;}
+  .seq-box.show{display:flex;}
+  .seq-box .seq-k{font-size:.72rem;font-weight:800;color:var(--faint);letter-spacing:.08em;margin-right:2px;}
+  .seq-dot{width:13px;height:13px;border-radius:50%;border:2px solid rgba(45,212,191,.45);
+    transition:.2s;}
+  .seq-dot.done{background:var(--teal);border-color:var(--teal);box-shadow:0 0 10px rgba(45,212,191,.7);}
+  .seq-dot.now{background:#fff;border-color:#fff;box-shadow:0 0 14px var(--teal);transform:scale(1.3);}
+
+  .set-pips{display:flex;gap:8px;margin:2px 0 14px;}
+  .pip{flex:1;height:34px;border-radius:11px;border:1.5px solid var(--line-soft);
+    background:var(--surface2);display:flex;align-items:center;justify-content:center;
+    font-size:.74rem;font-weight:850;color:var(--faint);transition:.3s;font-variant-numeric:tabular-nums;}
+  .pip.done{background:linear-gradient(145deg,#34d399,#059669);color:#fff;border-color:transparent;
+    box-shadow:0 8px 20px rgba(52,211,153,.32);}
+  .pip.active{border-color:rgba(255,180,84,.85);color:#ffd9ae;
+    background:linear-gradient(160deg,rgba(255,180,84,.22),rgba(255,122,61,.08));
+    box-shadow:0 0 0 1px rgba(255,180,84,.3),0 8px 22px rgba(255,122,61,.25);
+    animation:pipPulse 1.5s ease-in-out infinite;}
+  .pip.next{border-color:rgba(167,139,250,.65);color:var(--violet);}
+  @keyframes pipPulse{50%{box-shadow:0 0 0 4px rgba(255,180,84,.14),0 8px 22px rgba(255,122,61,.25);}}
+
+  .live-row{position:relative;display:flex;justify-content:space-between;align-items:baseline;
+    margin-bottom:8px;font-size:.92rem;color:var(--muted);font-weight:700;gap:10px;}
+  .live-row .num{font-size:1.5rem;font-weight:850;color:var(--text);
+    font-variant-numeric:tabular-nums;text-shadow:0 0 18px rgba(255,160,80,.35);}
+  .bar-track{position:relative;height:16px;border-radius:9px;overflow:hidden;margin-bottom:13px;
+    background:rgba(7,10,18,.6);border:1px solid var(--line-soft);}
+  .bar-fill{height:100%;border-radius:9px;width:0%;
+    background:linear-gradient(90deg,var(--orange),var(--amber),#ffe1b0);
+    box-shadow:0 0 16px rgba(255,150,70,.65);
+    transition:width .45s cubic-bezier(.22,1,.36,1);}
+  body[data-mode="SIMON"] .bar-fill{background:linear-gradient(90deg,var(--teal-deep),var(--teal),#a7f3ea);
+    box-shadow:0 0 16px rgba(45,212,191,.6);}
+  .bar-track::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(7,10,18,.55) calc(10% - 2px) 10%);}
+  .key-hint{font-size:.72rem;color:var(--faint);text-align:center;margin-top:2px;}
+
+  /* ---------- rest countdown ring ---------- */
+  .rest-box{display:none;text-align:center;padding:6px 0 2px;position:relative;}
+  .rest-box.show{display:block;animation:rise .45s both;}
+  .rest-ring{position:relative;width:138px;height:138px;margin:2px auto 4px;}
+  .rest-ring svg{width:100%;height:100%;transform:rotate(-90deg);}
+  .rest-track{fill:none;stroke:rgba(167,139,250,.16);stroke-width:11;}
+  .rest-prog{fill:none;stroke:url(#restGrad);stroke-width:11;stroke-linecap:round;
+    filter:drop-shadow(0 0 9px rgba(167,139,250,.7));}
+  .rest-center{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;}
+  .rest-num{font-size:2.9rem;font-weight:850;line-height:1;color:#ddd0ff;
+    font-variant-numeric:tabular-nums;text-shadow:0 0 24px rgba(167,139,250,.55);}
+  .rest-unit{font-size:.7rem;color:var(--violet);font-weight:800;letter-spacing:.16em;margin-top:3px;}
+  .rest-box p{margin:6px 0 13px;color:var(--muted);font-size:.9rem;line-height:1.55;}
+
+  /* ---------- records ---------- */
+  .records{list-style:none;margin:4px 0 0;padding:0;}
+  .records li{display:flex;align-items:center;gap:12px;padding:11px 4px;
+    border-bottom:1px solid var(--line-soft);font-size:.9rem;}
+  .records li:last-child{border-bottom:none;}
+  .rec-dot{width:11px;height:11px;border-radius:4px;flex-shrink:0;transform:rotate(45deg);}
+  .rec-dot.stretch{background:linear-gradient(145deg,var(--amber),var(--orange));
+    box-shadow:0 0 11px rgba(255,150,70,.7);}
+  .rec-dot.simon{background:linear-gradient(145deg,var(--teal),var(--teal-deep));
+    box-shadow:0 0 11px rgba(45,212,191,.7);}
+  .rec-main{flex:1;min-width:0;font-weight:750;}
+  .records .meta{color:var(--faint);font-size:.76rem;margin-top:2px;font-weight:600;}
+  .rec-reps{font-size:1.18rem;font-weight:850;font-variant-numeric:tabular-nums;flex-shrink:0;}
+  .rec-reps small{font-size:.7rem;color:var(--faint);font-weight:700;}
+  .badge-demo{background:rgba(251,191,36,.16);color:#fcd34d;border:1px solid rgba(251,191,36,.4);
+    border-radius:7px;padding:1px 7px;font-size:.68rem;font-weight:850;margin-left:6px;vertical-align:1px;}
+  .badge-done{background:rgba(74,222,128,.14);color:#86efac;border:1px solid rgba(74,222,128,.4);
+    border-radius:7px;padding:1px 7px;font-size:.68rem;font-weight:850;margin-left:6px;vertical-align:1px;}
+  .empty-note{color:var(--muted);font-size:.88rem;text-align:center;padding:14px 0;justify-content:center;}
+
+  /* ---------- fixed action bar ---------- */
+  .action-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;
+    padding:14px 16px calc(14px + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg,transparent,rgba(7,10,18,.88) 38%);
+    backdrop-filter:blur(6px);pointer-events:none;}
+  .action-inner{max-width:588px;margin:0 auto;pointer-events:auto;}
+  .start-btn{width:100%;border:none;border-radius:20px;padding:19px;font-size:1.22rem;
+    font-weight:850;color:#fff;min-height:64px;
+    background:linear-gradient(145deg,var(--amber),var(--orange) 60%,#f45d22);
+    box-shadow:0 16px 40px rgba(255,122,61,.45),inset 0 1px 0 rgba(255,255,255,.55);
+    cursor:pointer;transition:.2s;display:flex;align-items:center;justify-content:center;gap:11px;
+    letter-spacing:.04em;}
+  body[data-mode="SIMON"] .start-btn{background:linear-gradient(145deg,var(--teal),var(--teal-deep));
+    box-shadow:0 16px 40px rgba(45,212,191,.38),inset 0 1px 0 rgba(255,255,255,.55);}
+  .start-btn:active{transform:scale(.975);}
+  .start-btn.running{background:linear-gradient(145deg,#fb7185,#e11d48)!important;
+    box-shadow:0 16px 40px rgba(251,113,133,.42),inset 0 1px 0 rgba(255,255,255,.5)!important;
+    animation:stopPulse 1.8s ease-in-out infinite;}
+  @keyframes stopPulse{50%{box-shadow:0 16px 52px rgba(251,113,133,.65),inset 0 1px 0 rgba(255,255,255,.5);}}
+  .start-btn:disabled{background:linear-gradient(145deg,#2a3550,#1c2539);color:#71809c;
+    cursor:not-allowed;box-shadow:0 10px 26px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.06);
+    animation:none;}
+
+  /* ---------- result overlay ---------- */
+  .overlay{position:fixed;inset:0;background:rgba(4,6,11,.72);display:none;
+    align-items:center;justify-content:center;padding:20px;z-index:60;
+    backdrop-filter:blur(10px);}
+  .overlay.show{display:flex;}
+  .result-card{position:relative;overflow:hidden;
+    background:linear-gradient(165deg,rgba(255,255,255,.09),rgba(255,255,255,.02) 55%),#131c30;
+    border:1px solid var(--line);border-radius:30px;padding:32px 26px 26px;max-width:392px;
+    width:100%;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.6);
+    animation:resultPop .55s cubic-bezier(.22,1.4,.36,1) both;}
+  @keyframes resultPop{from{opacity:0;transform:translateY(26px) scale(.92);}to{opacity:1;transform:none;}}
+  .result-card::before{content:"";position:absolute;width:320px;height:320px;border-radius:50%;
+    left:50%;top:-210px;transform:translateX(-50%);pointer-events:none;
+    background:radial-gradient(circle,rgba(74,222,128,.28),transparent 65%);}
+  .result-ring{position:relative;width:118px;height:118px;margin:0 auto 12px;}
+  .result-ring svg{width:100%;height:100%;transform:rotate(-90deg);}
+  .result-track{fill:none;stroke:rgba(74,222,128,.16);stroke-width:10;}
+  .result-prog{fill:none;stroke:url(#resultGrad);stroke-width:10;stroke-linecap:round;
+    filter:drop-shadow(0 0 9px rgba(74,222,128,.75));
+    transition:stroke-dashoffset .9s cubic-bezier(.22,1,.36,1) .15s;}
+  .result-badge{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
+  .result-badge .badge{width:64px;height:64px;border-radius:50%;
+    background:linear-gradient(145deg,#6ee7a0,#16a34a);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 14px 34px rgba(74,222,128,.45),inset 0 1px 0 rgba(255,255,255,.55);
+    animation:badgePop .6s cubic-bezier(.22,1.6,.36,1) .12s both;}
+  @keyframes badgePop{from{transform:scale(0) rotate(-30deg);}to{transform:none;}}
+  .result-badge .badge svg{width:32px;height:32px;stroke:#fff;transform:none;}
+  .result-card h2{position:relative;font-size:1.34rem;margin:0 0 5px;color:var(--text);
+    letter-spacing:.02em;text-transform:none;}
+  .result-card h2::before,.result-card h2::after{display:none;}
+  .result-card .mode-line{font-size:.85rem;color:var(--muted);margin-bottom:15px;font-weight:700;line-height:1.5;}
+  .result-card .big-count{font-size:2.9rem;font-weight:850;line-height:1.05;
+    font-variant-numeric:tabular-nums;
+    background:linear-gradient(92deg,#fff,var(--amber));
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  .result-card .big-count small{font-size:1rem;-webkit-text-fill-color:var(--muted);}
+  .result-card p.msg{font-size:.98rem;line-height:1.65;margin:16px 0 23px;color:#cbd8f2;}
+  .result-card button{width:100%;border:none;border-radius:16px;padding:16px;font-size:1.05rem;
+    font-weight:850;color:#fff;min-height:56px;cursor:pointer;transition:.18s;
+    background:linear-gradient(145deg,var(--amber),var(--orange));
+    box-shadow:0 14px 34px rgba(255,122,61,.42),inset 0 1px 0 rgba(255,255,255,.5);}
+  .result-card button:active{transform:scale(.97);}
+
+  footer{max-width:620px;margin:24px auto 0;padding:0 20px;text-align:center;
+    font-size:.78rem;color:var(--faint);line-height:1.7;position:relative;z-index:1;}
+
+  /* ---------- mobile ---------- */
+  @media (max-width:460px){
+    .wrap{padding:14px 12px 0;}
+    .card{padding:16px 15px;border-radius:21px;}
+    header h1{font-size:1.16rem;}
+    .logo{width:46px;height:46px;border-radius:15px;}
+    .hero-top{gap:14px;}
+    .ring-wrap{width:142px;height:142px;}
+    .ring-num{font-size:2.3rem;}
+    .hero-stats{gap:8px;}
+    .stat{padding:9px 11px;border-radius:14px;}
+    .stat .v{font-size:1.12rem;}
+    .trend-chart{height:78px;}
+    .trend-bars{gap:6px;}
+    .pad{aspect-ratio:1.12;border-radius:18px;font-size:.94rem;}
+    .pad .arrow{font-size:1.4rem;}
+    .compass{gap:10px;}
+    .plan-grid{gap:8px;}
+    .plan-grid select{padding:11px 6px;font-size:.95rem;}
+    .seg button{font-size:.95rem;padding:13px 6px;}
+    .goal-num{font-size:2.25rem;}
+    .pair-row input{letter-spacing:.16em;}
+    .live-head{flex-wrap:wrap;}
+    .live-head h2{flex-basis:100%;}
+  }
+  @media (max-width:340px){
+    .hero-top{flex-direction:column;}
+    .hero-stats{width:100%;}
+    .plan-grid{grid-template-columns:1fr 1fr;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{transition:none !important;animation:none !important;}
+    html{scroll-behavior:auto;}
+  }
+</style>
+</head>
+<body data-mode="STRETCH">
+<div class="wrap">
+  <header class="rise">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+    </div>
+    <div class="title">
+      <h1 data-i18n="title">智慧肩部運動海報</h1>
+      <div class="sub" data-i18n="subtitle">銅箔觸摸墊伸展訓練，預防五十肩</div>
+    </div>
+    <button class="lang-btn" id="langBtn" onclick="toggleLang()">EN</button>
+  </header>
+
+  <div class="status-bar rise" style="--d:.05s" role="status" aria-live="polite">
+    <div class="status-dot waiting" id="statusDot"></div>
+    <span id="statusText">等待裝置連線…</span>
+  </div>
+  <div class="demo-banner" id="demoBanner" data-i18n="demoBanner">示範模式：畫面上的次數為模擬數據，不是真實裝置量測</div>
+
+  <!-- 儀表總覽：進度環 + 統計 + 近 7 天趨勢（真實紀錄） -->
+  <div class="card hero rise" style="--d:.1s">
+    <div class="hero-top">
+      <div class="ring-wrap" role="progressbar" id="ringBox" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <svg viewBox="0 0 180 180" aria-hidden="true">
+          <defs>
+            <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffb454"/><stop offset="55%" stop-color="#ff7a3d"/>
+              <stop offset="100%" stop-color="#2dd4bf"/>
+            </linearGradient>
+          </defs>
+          <circle class="ring-track" cx="90" cy="90" r="78"/>
+          <circle class="ring-prog" id="ringProg" cx="90" cy="90" r="78"/>
+        </svg>
+        <div class="ring-center">
+          <div class="ring-num" id="ringNum">0</div>
+          <div class="ring-of" id="ringOf">/ --</div>
+          <div class="ring-cap" id="ringCap">今日進度</div>
+        </div>
+      </div>
+      <div class="hero-stats">
+        <div class="stat hot"><div class="v" id="statToday">0</div><div class="k" data-i18n="statToday">今日累計（真實）</div></div>
+        <div class="stat cool"><div class="v" id="statGoal">--</div><div class="k" data-i18n="statGoal">今日目標</div></div>
+        <div class="stat blu"><div class="v" id="statWeek">0</div><div class="k" data-i18n="statWeek">近 7 天（真實）</div></div>
+        <div class="stat vio"><div class="v" id="statSessions">0</div><div class="k" data-i18n="statSessions">完成場次（真實）</div></div>
+      </div>
+    </div>
+    <div class="trend">
+      <div class="trend-head">
+        <span class="tt" data-i18n="trendTitle">近 7 天趨勢</span>
+        <span class="tn" data-i18n="trendNote">虛線 = 今日目標</span>
+      </div>
+      <div class="trend-chart">
+        <div class="goal-line" id="goalLine"><span id="goalLineVal"></span></div>
+        <div class="trend-bars" id="trendBars"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card rise" style="--d:.15s">
+    <h2 data-i18n="source">資料來源</h2>
+    <div class="seg">
+      <button id="srcReal" class="active" onclick="setSource(false)">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+        <span data-i18n="realMode">真實模式</span>
+        <span class="hint" data-i18n="realHint">連接海報裝置（預設）</span>
+      </button>
+      <button id="srcDemo" onclick="setSource(true)">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <span data-i18n="demoMode">示範模式</span>
+        <span class="hint" data-i18n="demoHint">無裝置時模擬體驗</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card rise" id="pairCard" style="--d:.2s">
+    <h2 data-i18n="pairing">裝置配對碼</h2>
+    <div class="pair-row">
+      <div class="field">
+        <label for="pairCode" data-i18n="pairLabel">配對碼（與裝置韌體相同）</label>
+        <input id="pairCode" maxlength="12" autocomplete="off" spellcheck="false">
+      </div>
+      <button class="small-btn" onclick="applyPairCode()" data-i18n="connect">連線</button>
+    </div>
+    <div class="topic-note" id="topicNote"></div>
+    <details class="adv" style="margin:10px 0 0;">
+      <summary data-i18n="advanced">進階：MQTT 設定</summary>
+      <div class="field">
+        <label for="brokerUrl" data-i18n="brokerLabel">MQTT Broker（WebSocket URL）</label>
+        <input id="brokerUrl" value="wss://broker.emqx.io:8084/mqtt">
+      </div>
+      <div class="field">
+        <label for="mqttUser" data-i18n="userLabel">帳號（選填）</label>
+        <input id="mqttUser" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="mqttPass" data-i18n="passLabel">密碼（選填）</label>
+        <input id="mqttPass" type="password" autocomplete="off">
+      </div>
+    </details>
+  </div>
+
+  <div class="card rise" style="--d:.25s">
+    <h2 data-i18n="mode">運動模式</h2>
+    <div class="seg">
+      <button id="modeStretch" class="active" onclick="setMode('STRETCH')">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>
+        <span data-i18n="stretch">伸展引導</span>
+        <span class="hint" data-i18n="stretchHint">跟著燈光伸手觸摸</span>
+      </button>
+      <button id="modeSimon" onclick="setMode('SIMON')">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2.5"/><rect x="13" y="3" width="8" height="8" rx="2.5"/><rect x="3" y="13" width="8" height="8" rx="2.5"/><rect x="13" y="13" width="8" height="8" rx="2.5"/></svg>
+        <span data-i18n="simon">記憶挑戰</span>
+        <span class="hint" data-i18n="simonHint">重複越來越長的順序</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card rise" style="--d:.3s">
+    <h2 data-i18n="difficulty">難度 — 每盞燈等待的時間</h2>
+    <div class="levels">
+      <button id="lvl1" class="active" onclick="setLevel(1)"><span data-i18n="lv1" style="font-size:.95rem;color:inherit;margin:0;">等級 1</span><span>3.0 s</span></button>
+      <button id="lvl2" onclick="setLevel(2)"><span data-i18n="lv2" style="font-size:.95rem;color:inherit;margin:0;">等級 2</span><span>2.0 s</span></button>
+      <button id="lvl3" onclick="setLevel(3)"><span data-i18n="lv3" style="font-size:.95rem;color:inherit;margin:0;">等級 3</span><span>1.0 s</span></button>
+    </div>
+  </div>
+
+  <div class="card rise" style="--d:.35s">
+    <h2 data-i18n="plan">訓練計畫</h2>
+    <div class="plan-grid">
+      <div class="field">
+        <label for="repsPerSet" data-i18n="repsPerSet">每組次數</label>
+        <select id="repsPerSet" onchange="savePlan()">
+          <option>5</option><option selected>10</option><option>15</option><option>20</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="setsTotal" data-i18n="sets">組數</label>
+        <select id="setsTotal" onchange="savePlan()">
+          <option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="restSec" data-i18n="rest">組間休息（秒）</label>
+        <select id="restSec" onchange="savePlan()">
+          <option>10</option><option>20</option><option selected>30</option><option>60</option>
+        </select>
+      </div>
+    </div>
+    <div class="goal-note" id="planNote"></div>
+  </div>
+
+  <div class="card rise" style="--d:.4s">
+    <h2 data-i18n="goalTitle">今日建議目標</h2>
+    <div class="goal-row">
+      <div class="goal-num" id="goalNum">--<small data-i18n="reps">次</small></div>
+      <button class="icon-btn" onclick="rerollGoal()" aria-label="reroll">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      </button>
+    </div>
+    <div class="goal-note" data-i18n="goalNote">每天自動建議 10–60 次，可按右邊按鈕重新抽選。</div>
+  </div>
+
+  <div class="card live-card" id="liveCard">
+    <div class="live-head">
+      <h2 id="liveTitle">進行中</h2>
+      <button class="toggle-btn" id="mirrorBtn" aria-pressed="false" onclick="toggleMirror()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M8 8 4.5 12 8 16M16 8l3.5 4L16 16"/></svg>
+        <span data-i18n="mirror">鏡像</span>
+      </button>
+      <button class="toggle-btn" id="soundBtn" aria-pressed="false" onclick="toggleSound()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
+        <span data-i18n="sound">音效</span>
+      </button>
+    </div>
+    <div class="phase-pill" id="phasePill" aria-live="polite"><span id="phaseText">跟著亮燈伸手觸摸</span></div>
+    <div class="compass" id="compass">
+      <div class="pad" data-pad="1" style="--pad:#ffb454;--pad2:#ff7a3d;--padGlow:rgba(255,150,70,.45)"><span class="pnum">1</span><div class="dot"></div><div class="arrow">↖</div><span data-i18n="pad1">左上</span></div>
+      <div class="pad" data-pad="2" style="--pad:#2dd4bf;--pad2:#0d9488;--padGlow:rgba(45,212,191,.45)"><span class="pnum">2</span><div class="dot"></div><div class="arrow">↗</div><span data-i18n="pad2">右上</span></div>
+      <div class="pad" data-pad="3" style="--pad:#a78bfa;--pad2:#7c5cd6;--padGlow:rgba(167,139,250,.45)"><span class="pnum">3</span><div class="dot"></div><div class="arrow">↙</div><span data-i18n="pad3">左下</span></div>
+      <div class="pad" data-pad="4" style="--pad:#fb7185;--pad2:#e11d48;--padGlow:rgba(251,113,133,.45)"><span class="pnum">4</span><div class="dot"></div><div class="arrow">↘</div><span data-i18n="pad4">右下</span></div>
+    </div>
+    <div class="seq-box" id="seqBox"><span class="seq-k" data-i18n="seqLabel">序列</span><span id="seqDots" style="display:contents;"></span></div>
+    <div class="set-pips" id="setPips"></div>
+    <div class="live-row"><span data-i18n="setProgress">本組進度</span><span class="num" id="liveCount">-- / --</span></div>
+    <div class="bar-track"><div class="bar-fill" id="liveBar"></div></div>
+    <div class="live-row"><span data-i18n="totalProgress">累計完成</span><span class="num" id="totalCount">--</span></div>
+    <div class="key-hint" data-i18n="keyHint">示範模式可點按觸摸墊，或按鍵盤 1–4；鏡像適合面對海報時左右對調</div>
+    <div class="rest-box" id="restBox">
+      <div class="rest-ring">
+        <svg viewBox="0 0 140 140" aria-hidden="true">
+          <defs>
+            <linearGradient id="restGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#c4b5fd"/><stop offset="100%" stop-color="#8b5cf6"/>
+            </linearGradient>
+          </defs>
+          <circle class="rest-track" cx="70" cy="70" r="60"/>
+          <circle class="rest-prog" id="restProg" cx="70" cy="70" r="60"/>
+        </svg>
+        <div class="rest-center">
+          <div class="rest-num" id="restNum">30</div>
+          <div class="rest-unit" data-i18n="restUnit">秒休息</div>
+        </div>
+      </div>
+      <p data-i18n="resting">休息一下，甩甩手臂放鬆肩膀</p>
+      <button class="small-btn" onclick="skipRest()" data-i18n="skipRest">跳過休息，開始下一組</button>
+    </div>
+  </div>
+
+  <div class="card rise" style="--d:.45s">
+    <h2 data-i18n="records">完成紀錄</h2>
+    <div class="live-row"><span data-i18n="todayTotal">今日累計（真實模式）</span><span class="num" id="todayTotal">0</span></div>
+    <ul class="records" id="recordList"></ul>
+    <div style="text-align:right;margin-top:10px;">
+      <button class="small-btn" onclick="clearRecords()" data-i18n="clearRecords">清除紀錄</button>
+    </div>
+  </div>
+
+  <footer data-i18n="footer">本頁僅供運動引導，非醫療器材；如有肩部疼痛請諮詢醫師或物理治療師。</footer>
+</div>
+
+<div class="action-bar">
+  <div class="action-inner">
+    <button class="start-btn" id="startBtn" onclick="toggleSession()" disabled>
+      <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" id="startIcon"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      <span id="startLabel">等待裝置…</span>
+    </button>
+  </div>
+</div>
+
+<div class="overlay" id="resultOverlay">
+  <div class="result-card">
+    <div class="result-ring">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <defs>
+          <linearGradient id="resultGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#6ee7a0"/><stop offset="100%" stop-color="#2dd4bf"/>
+          </linearGradient>
+        </defs>
+        <circle class="result-track" cx="60" cy="60" r="52"/>
+        <circle class="result-prog" id="resultProg" cx="60" cy="60" r="52"/>
+      </svg>
+      <div class="result-badge"><div class="badge"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div></div>
+    </div>
+    <h2 data-i18n="sessionDone">本次運動完成</h2>
+    <div class="mode-line" id="resultMode"></div>
+    <div class="big-count" id="resultCount">0<small></small></div>
+    <p class="msg" id="resultMsg"></p>
+    <button onclick="closeResult()" data-i18n="done">完成</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+   智慧肩部運動海報 — 整合版
+   訓練邏輯：4 銅箔觸摸墊（左上/右上/左下/右下）、
+   伸展引導（隨機亮燈、不連續重複、逾時不扣分）、記憶挑戰（Simon 序列）、
+   難度 3.0/2.0/1.0 秒、每日目標 10–60 次。
+   整合新增：繁中/EN 切換、真實模式預設（等待裝置、不顯示假數據）、
+   配對碼 MQTT shoulder/<配對碼>/{cmd,state,result,status}、
+   組數＋組間休息計時、完成紀錄 localStorage、示範模式明確標示。
+   介面強化：深色儀表風、進度環、近 7 天趨勢、組數 pips、休息倒數環、
+   Simon 階段/序列點、觸摸墊點亮動畫、鏡像版面、音效/震動回饋。
+   ===================================================================== */
+
+/* ---------------- i18n ---------------- */
+const I18N = {
+  zh: {
+    title:'智慧肩部運動海報', subtitle:'銅箔觸摸墊伸展訓練，預防五十肩',
+    demoBanner:'示範模式：畫面上的次數為模擬數據，不是真實裝置量測',
+    statToday:'今日累計（真實）', statGoal:'今日目標',
+    statWeek:'近 7 天（真實）', statSessions:'完成場次（真實）',
+    trendTitle:'近 7 天趨勢', trendNote:'虛線 = 今日目標',
+    ringToday:'今日進度', ringSession:'本次訓練', ringDemo:'本次訓練（示範）',
+    source:'資料來源', realMode:'真實模式', realHint:'連接海報裝置（預設）',
+    demoMode:'示範模式', demoHint:'無裝置時模擬體驗',
+    pairing:'裝置配對碼', pairLabel:'配對碼（與裝置韌體相同）', connect:'連線',
+    advanced:'進階：MQTT 設定', brokerLabel:'MQTT Broker（WebSocket URL）',
+    userLabel:'帳號（選填）', passLabel:'密碼（選填）',
+    mode:'運動模式', stretch:'伸展引導', stretchHint:'跟著燈光伸手觸摸',
+    simon:'記憶挑戰', simonHint:'重複越來越長的順序',
+    difficulty:'難度 — 每盞燈等待的時間', lv1:'等級 1', lv2:'等級 2', lv3:'等級 3',
+    plan:'訓練計畫', repsPerSet:'每組次數', sets:'組數', rest:'組間休息（秒）',
+    goalTitle:'今日建議目標', reps:'次',
+    goalNote:'每天自動建議 10–60 次，可按右邊按鈕重新抽選。',
+    mirror:'鏡像', sound:'音效', seqLabel:'序列',
+    phaseStretch:'跟著亮燈伸手觸摸', phaseWatch:'看好順序…', phaseYours:'換你了，依序觸摸',
+    phaseSimon:'記住亮燈順序，依序觸摸', phaseRest:'休息中',
+    pad1:'左上', pad2:'右上', pad3:'左下', pad4:'右下',
+    setProgress:'本組進度', totalProgress:'累計完成',
+    keyHint:'示範模式可點按觸摸墊，或按鍵盤 1–4；鏡像適合面對海報時左右對調',
+    restUnit:'秒休息',
+    resting:'休息一下，甩甩手臂放鬆肩膀', skipRest:'跳過休息，開始下一組',
+    records:'完成紀錄', todayTotal:'今日累計（真實模式）', clearRecords:'清除紀錄',
+    footer:'本頁僅供運動引導，非醫療器材；如有肩部疼痛請諮詢醫師或物理治療師。',
+    sessionDone:'本次運動完成', done:'完成',
+    stWaiting:'等待裝置連線…（真實模式，不顯示模擬數據）',
+    stMqttOnly:'已連上 MQTT，等待海報裝置上線…',
+    stOnline:'海報裝置已上線，可以開始',
+    stOffline:'裝置離線，等待重新連線…',
+    stDemo:'示範模式：點按畫面上的觸摸墊模擬',
+    start:'開始運動', stop:'停止運動', waitDevice:'等待裝置…',
+    liveSet:(a,b)=>`進行中 — 第 ${a} / ${b} 組`,
+    restTitle:(a,b)=>`休息中 — 下一組：第 ${a} / ${b} 組`,
+    planNote:(r,s,rest)=>`共 ${s} 組 × 每組 ${r} 次 = ${r*s} 次，組間休息 ${rest} 秒。`,
+    topicNote:c=>`訂閱主題：shoulder/${c}/state、shoulder/${c}/result、shoulder/${c}/status`,
+    resultMode:(m,l,s,ts,demo)=>`${m} · 等級 ${l} · 完成 ${s}/${ts} 組${demo?' · 示範模式（模擬數據）':''}`,
+    resultCount:(n,g)=>`${n}<small> / 目標 ${g} 次</small>`,
+    noRecords:'尚無紀錄，完成一次運動後會顯示在這裡。',
+    recLine:(m,n,g)=>`${m} ${n}/${g} 次`,
+    recSets:(s,ts)=>`${s}/${ts} 組`,
+    badgeDemo:'示範', badgeDone:'達標',
+    confirmClear:'確定要清除全部完成紀錄嗎？',
+    msgGreat:['太棒了！達到今日目標，肩膀會感謝你。','達標！穩定的練習正是保持肩關節靈活的關鍵。','完成今日清單，做得非常好。'],
+    msgGood:['很好的努力，已經超過目標一半了。','做得好！明天再多一點就能達標。','紮實的一次運動，肩膀有確實活動到。'],
+    msgGentle:['每一次伸展都有幫助，短時間也算數。','好的開始，準備好時明天再多做幾次。','願意開始就是進步，持續比次數更重要。']
+  },
+  en: {
+    title:'Smart Shoulder Poster', subtitle:'Copper-pad reach & stretch trainer — prevent frozen shoulder',
+    demoBanner:'Demo mode: counts on screen are simulated, not measured by a real device',
+    statToday:'Today (real)', statGoal:"Today's goal",
+    statWeek:'Last 7 days (real)', statSessions:'Sessions (real)',
+    trendTitle:'Last 7 days', trendNote:'Dashed line = today’s goal',
+    ringToday:'TODAY', ringSession:'THIS SESSION', ringDemo:'SESSION (DEMO)',
+    source:'Data source', realMode:'Real device', realHint:'Connect the poster (default)',
+    demoMode:'Demo', demoHint:'Simulated, no device needed',
+    pairing:'Device pairing code', pairLabel:'Pairing code (same as in device firmware)', connect:'Connect',
+    advanced:'Advanced: MQTT settings', brokerLabel:'MQTT broker (WebSocket URL)',
+    userLabel:'Username (optional)', passLabel:'Password (optional)',
+    mode:'Mode', stretch:'Stretch Guide', stretchHint:'Follow the light, reach the wall',
+    simon:'Simon Says', simonHint:'Repeat the growing pattern',
+    difficulty:'Difficulty — how long each light waits', lv1:'Level 1', lv2:'Level 2', lv3:'Level 3',
+    plan:'Training plan', repsPerSet:'Reps per set', sets:'Sets', rest:'Rest between sets (sec)',
+    goalTitle:"Today's suggested goal", reps:'reps',
+    goalNote:'A fresh goal between 10–60 reps is suggested each day; tap the button to re-roll.',
+    mirror:'Mirror', sound:'Sound', seqLabel:'Sequence',
+    phaseStretch:'Follow the lit pad and reach', phaseWatch:'Watch the pattern…',
+    phaseYours:'Your turn — repeat it', phaseSimon:'Remember the pattern, repeat it',
+    phaseRest:'Resting',
+    pad1:'Upper-left', pad2:'Upper-right', pad3:'Lower-left', pad4:'Lower-right',
+    setProgress:'This set', totalProgress:'Total completed',
+    keyHint:'In demo, tap the pads or press keys 1–4; Mirror swaps left/right when facing the poster',
+    restUnit:'SEC REST',
+    resting:'Rest a moment — shake out your arms and relax your shoulders', skipRest:'Skip rest, start next set',
+    records:'Completion records', todayTotal:'Today total (real device)', clearRecords:'Clear records',
+    footer:'This page is an exercise guide, not a medical device; consult a doctor or physiotherapist if your shoulder hurts.',
+    sessionDone:'Session complete', done:'Done',
+    stWaiting:'Waiting for device… (real mode, no simulated data shown)',
+    stMqttOnly:'Connected to MQTT, waiting for the poster to come online…',
+    stOnline:'Poster online — ready to start',
+    stOffline:'Device offline, waiting to reconnect…',
+    stDemo:'Demo mode: tap the pads on screen to simulate',
+    start:'Start session', stop:'Stop session', waitDevice:'Waiting for device…',
+    liveSet:(a,b)=>`In progress — set ${a} / ${b}`,
+    restTitle:(a,b)=>`Resting — next: set ${a} / ${b}`,
+    planNote:(r,s,rest)=>`${s} sets × ${r} reps = ${r*s} reps, ${rest}s rest between sets.`,
+    topicNote:c=>`Subscribed: shoulder/${c}/state, shoulder/${c}/result, shoulder/${c}/status`,
+    resultMode:(m,l,s,ts,demo)=>`${m} · Level ${l} · ${s}/${ts} sets${demo?' · Demo (simulated)':''}`,
+    resultCount:(n,g)=>`${n}<small> / goal ${g} reps</small>`,
+    noRecords:'No records yet — finish a session and it will appear here.',
+    recLine:(m,n,g)=>`${m} ${n}/${g} reps`,
+    recSets:(s,ts)=>`${s}/${ts} sets`,
+    badgeDemo:'Demo', badgeDone:'Goal met',
+    confirmClear:'Clear all completion records?',
+    msgGreat:["Fantastic! You hit today's goal — your shoulder thanks you.",
+              "Goal reached! Steady effort keeps shoulders limber.",
+              "Wonderful session — every rep on today's list done."],
+    msgGood:["Great effort — more than halfway to your goal.",
+             "Nice work! A little more tomorrow and you'll reach it.",
+             "Solid session — your shoulders got a real workout."],
+    msgGentle:["Every stretch counts — even a short session helps.",
+               "Good start. Try a few more reps tomorrow when ready.",
+               "Well done for showing up — consistency matters most."]
+  }
+};
+let lang = localStorage.getItem('shoulder-lang') || 'zh';
+const t = () => I18N[lang];
+const $ = id => document.getElementById(id);
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function applyLang(){
+  document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
+  $('langBtn').textContent = lang === 'zh' ? 'EN' : '中';
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const v = t()[el.dataset.i18n];
+    if (typeof v === 'string') el.textContent = v;
+  });
+  renderGoal(); renderPlanNote(); renderTopicNote(); renderStatus();
+  renderRecords(); renderDashboard(); updateStartButton();
+  if (session.active) renderLive();
+}
+function toggleLang(){
+  lang = lang === 'zh' ? 'en' : 'zh';
+  localStorage.setItem('shoulder-lang', lang);
+  applyLang();
+}
+
+/* ---------------- State ---------------- */
+let mode = 'STRETCH';           // STRETCH | SIMON（既有版本兩種模式）
+let level = 1;                  // 1=3.0s, 2=2.0s, 3=1.0s（既有版本難度）
+let demo = false;               // 預設真實模式
+let dailyGoal = 20;
+let client = null, mqttConnected = false, deviceOnline = false;
+let mirrored = localStorage.getItem('shoulder-mirror') === '1';
+let soundOn = localStorage.getItem('shoulder-sound') === '1';
+const LEVEL_MS = {1:3000, 2:2000, 3:1000};
+const RING_C = 2 * Math.PI * 78;        // 進度環周長
+const REST_C = 2 * Math.PI * 60;        // 休息環周長
+const RESULT_C = 2 * Math.PI * 52;      // 結果環周長
+
+const session = {
+  active:false, phase:'idle',   // idle | running | rest
+  setIdx:0, setsDone:0, setReps:0, totalReps:0, stopRequested:false
+};
+let restTimer = null, restLeft = 0, restTotal = 0, restEndsAt = 0;
+
+const plan = () => ({
+  repsPerSet: parseInt($('repsPerSet').value, 10),
+  setsTotal:  parseInt($('setsTotal').value, 10),
+  restSec:    parseInt($('restSec').value, 10)
+});
+function savePlan(){
+  localStorage.setItem('shoulder-plan', JSON.stringify(plan()));
+  renderPlanNote();
+  if (session.active) renderLive();
+}
+function loadPlan(){
+  try {
+    const p = JSON.parse(localStorage.getItem('shoulder-plan') || 'null');
+    if (p){ $('repsPerSet').value = p.repsPerSet; $('setsTotal').value = p.setsTotal; $('restSec').value = p.restSec; }
+  } catch(e){}
+  renderPlanNote();
+}
+function renderPlanNote(){
+  const p = plan();
+  $('planNote').textContent = t().planNote(p.repsPerSet, p.setsTotal, p.restSec);
+}
+/* 本次已完成總次數：休息階段 setReps 已併入 totalReps，不可重複加 */
+function displayTotal(){
+  return session.phase === 'rest' ? session.totalReps
+                                  : session.totalReps + session.setReps;
+}
+
+/* ---------------- Daily goal（既有版本：每日 10–60 次隨機建議） ---------------- */
+function todayKey(){ return 'shoulder-goal-' + new Date().toLocaleDateString('sv'); }
+function rollGoal(){
+  const v = Math.floor(Math.random()*51) + 10;   // 10–60 inclusive
+  localStorage.setItem(todayKey(), String(v));
+  return v;
+}
+function loadGoal(){
+  const saved = localStorage.getItem(todayKey());
+  dailyGoal = saved ? parseInt(saved, 10) : rollGoal();
+  renderGoal();
+}
+function renderGoal(){
+  $('goalNum').innerHTML = dailyGoal + '<small>' + t().reps + '</small>';
+}
+function rerollGoal(){ dailyGoal = rollGoal(); renderGoal(); renderDashboard(); }
+
+/* ---------------- Mode / level / source ---------------- */
+function setMode(m){
+  mode = m;
+  document.body.dataset.mode = m;
+  $('modeStretch').classList.toggle('active', m === 'STRETCH');
+  $('modeSimon').classList.toggle('active', m === 'SIMON');
+  if (session.active) renderLive();
+}
+function setLevel(l){
+  level = l;
+  [1,2,3].forEach(n => $('lvl'+n).classList.toggle('active', n === l));
+}
+function setSource(isDemo){
+  if (session.active) return;
+  demo = isDemo;
+  $('srcReal').classList.toggle('active', !demo);
+  $('srcDemo').classList.toggle('active', demo);
+  $('demoBanner').classList.toggle('show', demo);
+  $('pairCard').classList.toggle('dim', demo);
+  document.querySelectorAll('.pad').forEach(p => p.classList.toggle('clickable', demo));
+  renderStatus(); updateStartButton(); renderDashboard();
+}
+
+/* ---------------- Mirror / sound / haptics ---------------- */
+function applyMirror(){
+  $('compass').classList.toggle('mirrored', mirrored);
+  $('mirrorBtn').setAttribute('aria-pressed', String(mirrored));
+  $('soundBtn').setAttribute('aria-pressed', String(soundOn));
+}
+function toggleMirror(){
+  mirrored = !mirrored;
+  localStorage.setItem('shoulder-mirror', mirrored ? '1' : '0');
+  applyMirror();
+}
+let audioCtx = null;
+function ensureAudio(){
+  if (!soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch(e){}
+}
+function tone(freq, dur){
+  if (!soundOn || !audioCtx) return;
+  try {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.14, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (dur || 0.22));
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + (dur || 0.22));
+  } catch(e){}
+}
+const PAD_FREQ = {1:392, 2:523.25, 3:659.25, 4:783.99};
+function toggleSound(){
+  soundOn = !soundOn;
+  localStorage.setItem('shoulder-sound', soundOn ? '1' : '0');
+  applyMirror(); ensureAudio();
+  if (soundOn) tone(659.25, 0.18);
+}
+function buzz(ms){ try { if (navigator.vibrate) navigator.vibrate(ms); } catch(e){} }
+
+/* ---------------- Dashboard：進度環 / 統計 / 趨勢 ----------------
+   統計與趨勢只用真實模式紀錄；訓練中進度環切換為本次進度。 */
+function realRecords(){ return loadRecords().filter(r => !r.demo); }
+function dayKeyOf(d){ return d.toLocaleDateString('sv'); }
+function todayRealTotal(){
+  const today = dayKeyOf(new Date());
+  return realRecords().filter(r => r.ts.slice(0,10) === today)
+                      .reduce((s, r) => s + r.reps, 0);
+}
+function last7Days(){
+  const real = realRecords(), out = [];
+  for (let i = 6; i >= 0; i--){
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const key = dayKeyOf(d);
+    out.push({ date:d, key, today:i === 0,
+               reps: real.filter(r => r.ts.slice(0,10) === key)
+                         .reduce((s, r) => s + r.reps, 0) });
+  }
+  return out;
+}
+function renderDashboard(){
+  const today = todayRealTotal();
+  const week = last7Days();
+  $('statToday').innerHTML = today + '<small>' + t().reps + '</small>';
+  $('statGoal').innerHTML = dailyGoal + '<small>' + t().reps + '</small>';
+  $('statWeek').innerHTML = week.reduce((s, d) => s + d.reps, 0) + '<small>' + t().reps + '</small>';
+  $('statSessions').textContent = realRecords().length;
+
+  /* 趨勢長條 + 目標虛線 */
+  const max = Math.max(dailyGoal, ...week.map(d => d.reps), 1);
+  $('trendBars').innerHTML = week.map(d => {
+    const h = d.reps ? Math.max(7, d.reps / max * 100) : 3;
+    const day = d.date.toLocaleDateString(lang === 'zh' ? 'zh-TW' : 'en-US', {weekday:'narrow'});
+    return '<div class="tcol' + (d.today ? ' today' : '') + (d.reps ? '' : ' zero') +
+      '" title="' + d.key + ' · ' + d.reps + ' ' + t().reps + '">' +
+      '<div class="tval">' + (d.reps || '') + '</div>' +
+      '<div class="tbar-zone"><div class="tbar" style="height:' + h + '%"></div></div>' +
+      '<div class="tday">' + day + ' ' + d.date.getDate() + '</div></div>';
+  }).join('');
+  const line = $('goalLine');
+  /* 圖表區扣除上下標籤高度（約 17px x2）後換算虛線位置 */
+  line.style.bottom = 'calc(17px + (100% - 34px) * ' + (dailyGoal / max) + ')';
+  $('goalLineVal').textContent = dailyGoal;
+
+  renderRing(today);
+}
+function renderRing(todayTotal){
+  const p = plan();
+  let num, den, cap;
+  if (session.active){
+    num = displayTotal(); den = p.repsPerSet * p.setsTotal;
+    cap = demo ? t().ringDemo : t().ringSession;
+  } else {
+    num = (typeof todayTotal === 'number') ? todayTotal : todayRealTotal();
+    den = dailyGoal; cap = t().ringToday;
+  }
+  const ratio = den ? Math.min(1, num / den) : 0;
+  const prog = $('ringProg');
+  prog.style.strokeDasharray = RING_C;
+  prog.style.strokeDashoffset = RING_C * (1 - ratio);
+  $('ringNum').textContent = num;
+  $('ringOf').textContent = '/ ' + den + ' ' + t().reps;
+  $('ringCap').textContent = cap;
+  $('ringBox').setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+}
+
+/* ---------------- Status / start button ----------------
+   真實模式：裝置未上線前不顯示任何次數（--），開始按鈕停用，
+   不以模擬數據冒充真實量測。 */
+function renderStatus(){
+  const dot = $('statusDot'), txt = $('statusText');
+  dot.className = 'status-dot';
+  if (demo){ dot.classList.add('waiting'); txt.textContent = t().stDemo; return; }
+  if (deviceOnline){ dot.classList.add('online'); txt.textContent = t().stOnline; }
+  else if (mqttConnected){ dot.classList.add('waiting'); txt.textContent = t().stMqttOnly; }
+  else { dot.classList.add('waiting'); txt.textContent = t().stWaiting; }
+}
+function canStart(){ return demo || deviceOnline; }
+function updateStartButton(){
+  const btn = $('startBtn'), label = $('startLabel'), icon = $('startIcon');
+  btn.classList.toggle('running', session.active);
+  btn.disabled = !session.active && !canStart();
+  label.textContent = session.active ? t().stop : (canStart() ? t().start : t().waitDevice);
+  icon.innerHTML = session.active
+    ? '<rect x="6" y="6" width="12" height="12" rx="2"/>'
+    : '<polygon points="5 3 19 12 5 21 5 3"/>';
+}
+
+/* ---------------- MQTT（配對碼） ----------------
+   主題：shoulder/<配對碼>/{cmd,state,result,status}
+   對應既有版本 sspv1/<DEVICE_ID>/…，配對碼即裝置 DEVICE_ID。
+   cmd:    {"action":"config","mode":"STRETCH|SIMON","level":1-3,"target":<int>}
+           {"action":"start"} / {"action":"stop"}
+   state:  {"mode":"STRETCH","level":2,"running":true,"activeLed":1,"count":7,"target":35}
+   result: {"mode":"STRETCH","count":7,"target":35,"completed":false}
+   status: "online" / "offline"（retained + LWT） */
+function pairCode(){
+  return ($('pairCode').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'') || 'SP01');
+}
+function topics(){
+  const c = pairCode();
+  return { cmd:`shoulder/${c}/cmd`, state:`shoulder/${c}/state`,
+           result:`shoulder/${c}/result`, status:`shoulder/${c}/status` };
+}
+function renderTopicNote(){ $('topicNote').textContent = t().topicNote(pairCode()); }
+
+function connectMqtt(){
+  if (typeof mqtt === 'undefined'){ renderStatus(); return; }
+  const url = $('brokerUrl').value.trim() || 'wss://broker.emqx.io:8084/mqtt';
+  const opts = { clientId:'shoulder-web-' + Math.random().toString(16).slice(2),
+                 reconnectPeriod: 3000, connectTimeout: 10000 };
+  const user = $('mqttUser').value.trim(), pass = $('mqttPass').value;
+  if (user) opts.username = user;
+  if (pass) opts.password = pass;
+
+  mqttConnected = false; deviceOnline = false; renderStatus(); updateStartButton();
+  client = mqtt.connect(url, opts);
+
+  client.on('connect', () => {
+    mqttConnected = true;
+    const tp = topics();
+    client.subscribe([tp.state, tp.result, tp.status]);
+    renderStatus(); updateStartButton();
+  });
+  client.on('reconnect', () => { mqttConnected = false; renderStatus(); });
+  client.on('close', () => { mqttConnected = false; deviceOnline = false; renderStatus(); updateStartButton(); });
+  client.on('error', () => { mqttConnected = false; renderStatus(); });
+
+  client.on('message', (topic, payload) => {
+    if (demo) return;                       // 示範模式不混入真實裝置數據
+    const tp = topics(), raw = payload.toString();
+    if (topic === tp.status){
+      deviceOnline = raw.trim() === 'online';
+      renderStatus(); updateStartButton();
+      return;
+    }
+    let data;
+    try { data = JSON.parse(raw); } catch(e){ return; }
+    if (topic === tp.state) onDeviceState(data);
+    else if (topic === tp.result) onDeviceResult(data);
+  });
+}
+function applyPairCode(){
+  localStorage.setItem('shoulder-pair-code', pairCode());
+  $('pairCode').value = pairCode();
+  renderTopicNote();
+  if (client){ try { client.end(true); } catch(e){} client = null; }
+  connectMqtt();
+}
+function publishCmd(obj){
+  if (client && client.connected) client.publish(topics().cmd, JSON.stringify(obj));
+}
+
+/* ---------------- Session orchestration（組數＋休息） ----------------
+   一組 = 既有版本的一次 session（target = 每組次數）；組與組之間由網頁
+   計時休息，再下達下一組。真實模式由裝置回報 state/result，
+   示範模式由下方模擬引擎產生相同事件。 */
+function toggleSession(){
+  if (session.active){ stopSession(); return; }
+  if (!canStart()) return;
+  ensureAudio();
+  session.active = true; session.stopRequested = false;
+  session.setIdx = 0; session.setsDone = 0; session.setReps = 0; session.totalReps = 0;
+  $('liveCard').classList.add('show');
+  updateStartButton();
+  startSet();
+  setTimeout(() => $('liveCard').scrollIntoView({behavior: reducedMotion() ? 'auto' : 'smooth', block:'center'}), 60);
+}
+function startSet(){
+  session.phase = 'running'; session.setReps = 0;
+  $('restBox').classList.remove('show');
+  renderLive();
+  if (demo) demoStartSet();
+  else {
+    publishCmd({action:'config', mode, level, target: plan().repsPerSet});
+    publishCmd({action:'start'});
+  }
+}
+function stopSession(){
+  session.stopRequested = true;
+  if (session.phase === 'rest'){ clearRest(); finishSession(); return; }
+  if (demo){ demoStop(); onSetFinished(demoEngine.count, false); }
+  else publishCmd({action:'stop'});   // 裝置會回 result，由 onDeviceResult 收尾
+}
+function onSetFinished(reps, completedSet){
+  if (!session.active || session.phase !== 'running') return;
+  session.setReps = reps;
+  session.totalReps += reps;
+  if (completedSet) session.setsDone += 1;
+  clearPads(); renderLive();
+
+  const p = plan();
+  const moreSets = session.setIdx + 1 < p.setsTotal;
+  if (!session.stopRequested && completedSet && moreSets){
+    session.setIdx += 1;
+    startRest(p.restSec);
+  } else {
+    finishSession();
+  }
+}
+function startRest(sec){
+  session.phase = 'rest'; restLeft = sec; restTotal = sec;
+  restEndsAt = Date.now() + sec * 1000;
+  $('liveTitle').textContent = t().restTitle(session.setIdx + 1, plan().setsTotal);
+  $('restBox').classList.add('show');
+  renderLive(); renderRestRing(sec);
+  clearInterval(restTimer);
+  restTimer = setInterval(() => {
+    const leftMs = restEndsAt - Date.now();
+    restLeft = Math.ceil(leftMs / 1000);
+    renderRestRing(Math.max(0, leftMs / 1000));
+    if (leftMs <= 0){ clearRest(); tone(880, 0.3); buzz(60); startSet(); }
+  }, 100);
+}
+function renderRestRing(leftSec){
+  $('restNum').textContent = Math.max(0, Math.ceil(leftSec));
+  const prog = $('restProg');
+  prog.style.strokeDasharray = REST_C;
+  prog.style.strokeDashoffset = REST_C * (1 - (restTotal ? Math.min(1, leftSec / restTotal) : 0));
+}
+function clearRest(){ clearInterval(restTimer); restTimer = null; $('restBox').classList.remove('show'); }
+function skipRest(){
+  if (session.phase !== 'rest') return;
+  clearRest(); startSet();
+}
+function finishSession(){
+  session.active = false; session.phase = 'idle';
+  clearRest(); clearPads();
+  $('liveCard').classList.remove('show');
+  updateStartButton();
+  if (session.totalReps > 0 || session.setsDone > 0){
+    saveRecord();            // 內含 renderRecords + renderDashboard
+    showResult();
+  } else {
+    renderDashboard();
+  }
+}
+function renderPhase(){
+  const pill = $('phasePill'), txt = $('phaseText');
+  pill.className = 'phase-pill';
+  if (session.phase === 'rest'){ pill.classList.add('rest'); txt.textContent = t().phaseRest; }
+  else if (mode === 'SIMON' && demo && demoEngine.playingBack){
+    pill.classList.add('watch'); txt.textContent = t().phaseWatch;
+  } else if (mode === 'SIMON' && demo){
+    pill.classList.add('yours'); txt.textContent = t().phaseYours;
+  } else if (mode === 'SIMON'){ pill.classList.add('watch'); txt.textContent = t().phaseSimon; }
+  else txt.textContent = t().phaseStretch;
+}
+function renderSeq(nowIdx){
+  const box = $('seqBox');
+  const show = session.active && mode === 'SIMON' && demo && demoEngine.seq.length > 0;
+  box.classList.toggle('show', show);
+  if (!show){ $('seqDots').innerHTML = ''; return; }
+  $('seqDots').innerHTML = demoEngine.seq.map((_, i) => {
+    const cls = demoEngine.playingBack
+      ? (i === nowIdx ? ' now' : (i < nowIdx ? ' done' : ''))
+      : (i < demoEngine.seqPos ? ' done' : (i === demoEngine.seqPos ? ' now' : ''));
+    return '<span class="seq-dot' + cls + '"></span>';
+  }).join('');
+}
+function renderSetPips(){
+  const p = plan();
+  $('setPips').innerHTML = Array.from({length: p.setsTotal}, (_, i) => {
+    let cls = '', mark = (i + 1);
+    if (i < session.setsDone){ cls = ' done'; mark = '✓'; }
+    else if (i === session.setIdx && session.phase === 'running') cls = ' active';
+    else if (i === session.setIdx && session.phase === 'rest') cls = ' next';
+    return '<div class="pip' + cls + '">' + mark + ' / ' + p.setsTotal + '</div>';
+  }).join('');
+}
+function renderLive(){
+  const p = plan();
+  if (session.phase === 'rest')
+    $('liveTitle').textContent = t().restTitle(session.setIdx + 1, p.setsTotal);
+  else
+    $('liveTitle').textContent = t().liveSet(session.setIdx + 1, p.setsTotal);
+  $('liveCount').textContent = session.setReps + ' / ' + p.repsPerSet;
+  $('liveBar').style.width = Math.min(100, session.setReps / p.repsPerSet * 100) + '%';
+  $('totalCount').textContent = displayTotal() + ' / ' + (p.repsPerSet * p.setsTotal);
+  renderPhase(); renderSeq(-1); renderSetPips(); renderRing();
+}
+
+/* ---------------- Pads ---------------- */
+let litPad = 0, litHit = false;
+function lightPad(n, hit){
+  if (n === litPad && !!hit === litHit) return;   // 裝置重複回報不重播動畫/音效
+  litPad = n; litHit = !!hit;
+  document.querySelectorAll('.pad').forEach(el => {
+    const on = parseInt(el.dataset.pad, 10) === n;
+    el.classList.toggle('lit', on && !hit);
+    el.classList.toggle('hit', on && !!hit);
+    el.classList.remove('flash');
+    if (on && !hit && !reducedMotion()){
+      void el.offsetWidth;                        // 重啟點亮動畫
+      el.classList.add('flash');
+    }
+  });
+  if (n >= 1 && n <= 4) tone(PAD_FREQ[n] * (hit ? 1.5 : 1), hit ? 0.16 : 0.24);
+  if (hit) buzz(28);
+}
+function clearPads(){
+  litPad = 0; litHit = false;
+  document.querySelectorAll('.pad').forEach(el => el.classList.remove('lit','hit','flash'));
+}
+function wrongPad(n){
+  const el = document.querySelector('.pad[data-pad="' + n + '"]');
+  if (!el) return;
+  el.classList.remove('wrong'); void el.offsetWidth; el.classList.add('wrong');
+  setTimeout(() => el.classList.remove('wrong'), 420);
+  tone(196, 0.2); buzz([18, 40, 18]);
+}
+
+/* ---------------- Real device events ---------------- */
+function onDeviceState(data){
+  if (!session.active || session.phase !== 'running') return;
+  if (typeof data.count === 'number') session.setReps = data.count;
+  if (typeof data.activeLed === 'number' && data.activeLed >= 1 && data.activeLed <= 4)
+    lightPad(data.activeLed, false);
+  renderLive();
+}
+function onDeviceResult(data){
+  if (!session.active) return;
+  const reps = typeof data.count === 'number' ? data.count : session.setReps;
+  onSetFinished(reps, !!data.completed);
+}
+
+/* ---------------- Demo engine（示範模式，明確標示模擬） ----------------
+   重現既有版本邏輯：伸展引導隨機亮燈不連續重複、逾時不扣分直接換下一盞；
+   記憶挑戰序列逐輪加一、按錯或逾時結束本組；每次正確觸摸計 1 次。 */
+const demoEngine = { count:0, activePad:0, lastPad:0, timer:null, seq:[], seqPos:0, playingBack:false };
+function demoStartSet(){
+  demoEngine.count = 0; demoEngine.lastPad = 0; demoEngine.seq = [];
+  demoEngine.seqPos = 0; demoEngine.playingBack = false;
+  renderLive();
+  if (mode === 'STRETCH') demoNextStretch();
+  else demoNextSimonRound();
+}
+function demoStop(){ clearTimeout(demoEngine.timer); demoEngine.activePad = 0; }
+function demoNextStretch(){
+  if (!session.active || session.phase !== 'running') return;
+  let pad;
+  do { pad = 1 + Math.floor(Math.random()*4); } while (pad === demoEngine.lastPad);
+  demoEngine.lastPad = pad; demoEngine.activePad = pad;
+  lightPad(pad, false);
+  clearTimeout(demoEngine.timer);
+  demoEngine.timer = setTimeout(demoNextStretch, LEVEL_MS[level]);  // 逾時：不扣分，換下一盞
+}
+function demoNextSimonRound(){
+  if (!session.active || session.phase !== 'running') return;
+  demoEngine.seq.push(1 + Math.floor(Math.random()*4));
+  demoEngine.seqPos = 0; demoEngine.playingBack = true; demoEngine.activePad = 0;
+  renderPhase(); renderSeq(-1);
+  let i = 0;
+  const step = () => {
+    if (!session.active || session.phase !== 'running') return;
+    if (i >= demoEngine.seq.length){
+      clearPads(); demoEngine.playingBack = false;
+      renderPhase(); renderSeq(-1);
+      demoEngine.timer = setTimeout(() => {           // 輸入逾時結束本組
+        if (session.active && session.phase === 'running') onSetFinished(demoEngine.count, false);
+      }, LEVEL_MS[level] * demoEngine.seq.length + 2000);
+      return;
+    }
+    lightPad(demoEngine.seq[i], false);
+    renderSeq(i);
+    i += 1;
+    demoEngine.timer = setTimeout(() => { clearPads(); demoEngine.timer = setTimeout(step, 220); }, 550);
+  };
+  /* 先停一拍讓使用者看清「看好順序」，再開始閃爍序列 */
+  demoEngine.timer = setTimeout(step, 650);
+}
+function demoPadTap(pad){
+  if (!demo || !session.active || session.phase !== 'running') return;
+  if (mode === 'STRETCH'){
+    if (pad !== demoEngine.activePad){ wrongPad(pad); return; }  // 按錯不扣分，等正確的那盞
+    clearTimeout(demoEngine.timer);
+    demoEngine.count += 1; session.setReps = demoEngine.count;
+    lightPad(pad, true); renderLive();
+    if (demoEngine.count >= plan().repsPerSet){ onSetFinished(demoEngine.count, true); return; }
+    demoEngine.timer = setTimeout(demoNextStretch, 350);
+  } else {
+    if (demoEngine.playingBack) return;
+    if (pad !== demoEngine.seq[demoEngine.seqPos]){
+      clearTimeout(demoEngine.timer);
+      wrongPad(pad);
+      onSetFinished(demoEngine.count, false);          // 按錯結束本組（既有版本規則）
+      return;
+    }
+    demoEngine.seqPos += 1;
+    demoEngine.count += 1; session.setReps = demoEngine.count;
+    lightPad(pad, true); renderLive();
+    if (demoEngine.count >= plan().repsPerSet){
+      clearTimeout(demoEngine.timer);
+      onSetFinished(demoEngine.count, true);
+      return;
+    }
+    if (demoEngine.seqPos >= demoEngine.seq.length){
+      clearTimeout(demoEngine.timer);
+      demoEngine.timer = setTimeout(demoNextSimonRound, 700);
+    }
+  }
+}
+document.querySelectorAll('.pad').forEach(el => {
+  el.addEventListener('click', () => demoPadTap(parseInt(el.dataset.pad, 10)));
+});
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= 4) demoPadTap(n);
+});
+
+/* ---------------- Records（localStorage） ---------------- */
+const RECORD_KEY = 'shoulder-records';
+function loadRecords(){
+  try { return JSON.parse(localStorage.getItem(RECORD_KEY) || '[]'); } catch(e){ return []; }
+}
+function saveRecord(){
+  const p = plan();
+  const rec = {
+    ts: new Date().toISOString(), mode, level, demo,
+    reps: session.totalReps, goal: dailyGoal,
+    setsDone: session.setsDone, setsTotal: p.setsTotal,
+    completed: session.totalReps >= dailyGoal
+  };
+  const all = loadRecords();
+  all.unshift(rec);
+  localStorage.setItem(RECORD_KEY, JSON.stringify(all.slice(0, 100)));
+  renderRecords(); renderDashboard();
+}
+function renderRecords(){
+  const all = loadRecords();
+  $('todayTotal').textContent = todayRealTotal() + ' ' + t().reps;
+  const list = $('recordList');
+  if (!all.length){
+    list.innerHTML = '<li class="empty-note">' + t().noRecords + '</li>';
+    return;
+  }
+  list.innerHTML = all.slice(0, 10).map(r => {
+    const d = new Date(r.ts);
+    const when = d.toLocaleDateString(lang === 'zh' ? 'zh-TW' : 'en-US',
+      {month:'numeric', day:'numeric'}) + ' ' +
+      d.toLocaleTimeString(lang === 'zh' ? 'zh-TW' : 'en-US',
+      {hour:'2-digit', minute:'2-digit', hour12:false});
+    const modeName = r.mode === 'SIMON' ? t().simon : t().stretch;
+    const badges = (r.demo ? '<span class="badge-demo">' + t().badgeDemo + '</span>' : '') +
+                   (r.completed ? '<span class="badge-done">' + t().badgeDone + '</span>' : '');
+    return '<li><span class="rec-dot ' + (r.mode === 'SIMON' ? 'simon' : 'stretch') + '"></span>' +
+           '<span class="rec-main">' + modeName + badges +
+           '<div class="meta">' + when + ' · ' + t().recSets(r.setsDone, r.setsTotal) +
+           ' · Lv' + r.level + '</div></span>' +
+           '<span class="rec-reps">' + r.reps + '<small> / ' + r.goal + ' ' + t().reps + '</small></span></li>';
+  }).join('');
+}
+function clearRecords(){
+  if (!confirm(t().confirmClear)) return;
+  localStorage.removeItem(RECORD_KEY);
+  renderRecords(); renderDashboard();
+}
+
+/* ---------------- Result overlay（既有版本鼓勵訊息分級） ---------------- */
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+let resultAnim = null;
+function showResult(){
+  const p = plan();
+  const modeName = mode === 'SIMON' ? t().simon : t().stretch;
+  $('resultMode').textContent =
+    t().resultMode(modeName, level, session.setsDone, p.setsTotal, demo);
+  const ratio = dailyGoal ? session.totalReps / dailyGoal : 0;
+  $('resultMsg').textContent = ratio >= 1 ? pick(t().msgGreat)
+                             : ratio >= 0.5 ? pick(t().msgGood)
+                             : pick(t().msgGentle);
+  const prog = $('resultProg');
+  prog.style.strokeDasharray = RESULT_C;
+  prog.style.strokeDashoffset = RESULT_C;
+  $('resultOverlay').classList.add('show');
+  buzz([40, 60, 40]); tone(880, 0.3);
+  requestAnimationFrame(() => {
+    prog.style.strokeDashoffset = RESULT_C * (1 - Math.min(1, ratio));
+  });
+  /* 次數 count-up */
+  cancelAnimationFrame(resultAnim);
+  const target = session.totalReps;
+  if (reducedMotion() || target === 0){
+    $('resultCount').innerHTML = t().resultCount(target, dailyGoal);
+    return;
+  }
+  const t0 = performance.now(), dur = 750;
+  const tick = now => {
+    const k = Math.min(1, (now - t0) / dur);
+    const eased = 1 - Math.pow(1 - k, 3);
+    $('resultCount').innerHTML = t().resultCount(Math.round(target * eased), dailyGoal);
+    if (k < 1) resultAnim = requestAnimationFrame(tick);
+  };
+  resultAnim = requestAnimationFrame(tick);
+}
+function closeResult(){ $('resultOverlay').classList.remove('show'); }
+
+/* ---------------- Init ---------------- */
+(function init(){
+  const savedCode = localStorage.getItem('shoulder-pair-code');
+  $('pairCode').value = savedCode || 'SP01';
+  loadPlan();
+  loadGoal();
+  applyMirror();
+  applyLang();          // 預設繁中；含狀態列、儀表與紀錄渲染
+  setSource(false);     // 預設真實模式：等待裝置，不顯示假數據
+  connectMqtt();
+})();
+</script>
+</body>
+</html>
