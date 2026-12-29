@@ -52,7 +52,7 @@
 預設 broker 為公開測試用 `wss://broker.emqx.io:8084/mqtt`（無驗證、公開共享，
 僅適合測試）；正式使用請改用自有 EMQX Cloud 等 broker 並啟用帳號密碼。
 
-## 硬體接線（依既有版本 README）
+## 硬體接線
 
 | 零件 | ESP32 腳位 | 備註 |
 |---|---|---|
@@ -65,7 +65,7 @@
 
 4 片銅箔墊配置在海報四個伸手位置（左上、右上、左下、右下），對應 LED 貼在
 墊旁（或半透明紙後）；海報以窗簾桿、掛畫軌或 3M 掛鉤懸掛，高度可依使用者調整。
-韌體需求（既有版本 README）：Arduino IDE、ESP32 core 3.x（新版 `ledcAttach` API）、
+韌體需求：Arduino IDE、ESP32 core 3.x（新版 `ledcAttach` API）、
 PubSubClient、ArduinoJson v6；開機時以 Serial（115200）印出觸摸校正基準，
 觸摸不靈敏時加大銅箔面積或手調 `touchThreshold[]`。
 
@@ -73,8 +73,8 @@ PubSubClient、ArduinoJson v6；開機時以 Serial（115200）印出觸摸校�
 
 已驗證（2026-12-28，本機）：
 
-- ✅ 透過 GitHub connector 讀取上游 repo 全部檔案（`README.md`、`index.html`、
-  `manifest.json`、`sw.js`、`icons/` 清單）並依其邏輯改寫。
+- ✅ 2026-12-29 稽核：單檔 CSS/JS 內嵌、唯一外部相依 MQTT.js CDN 且有
+  載入失敗保護、真實模式預設且裝置未上線時開始按鈕停用、響應式版面。
 - ✅ JS 語法檢查通過（`node --check` 抽出頁面 script）。
 - ✅ HTML 標籤平衡檢查（button/div 開閉數量一致）。
 - ✅ DOM stub 邏輯測試通過：真實模式預設且裝置未上線時開始按鈕停用、
@@ -86,8 +86,8 @@ PubSubClient、ArduinoJson v6；開機時以 Serial（115200）印出觸摸校�
 - ⚠️ **未連接真實 ESP32 海報裝置**：MQTT 實際連線、裝置 `state/result/status`
   回報、LED/蜂鳴器/銅箔觸摸行為均未實測（本 VM 無法直連 EMQX broker 驗證）。
 - ⚠️ 未在真實瀏覽器/手機上做視覺與觸控驗證（版面為響應式單欄，未截圖確認）。
-- ⚠️ 上游韌體 `.ino` 不在 repo 內，未取得、未編譯；韌體改主題前綴後需實機確認。
-- ⚠️ 示範模式的記憶挑戰播放節奏（550ms 亮燈）為整合版自訂，未經既有版本裝置比對。
+- ⚠️ 裝置韌體 `.ino` 不在 repo 內，未取得、未編譯；韌體改主題前綴後需實機確認。
+- ⚠️ 示範模式的記憶挑戰播放節奏（550ms 亮燈）為整合版自訂，未經實機裝置比對。
 
 本頁為運動引導工具，非醫療器材；如有肩部疼痛或五十肩症狀，請諮詢醫師或物理治療師。
 
